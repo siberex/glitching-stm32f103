@@ -2,3 +2,4 @@
 *.elf
 data/
 .DS_store
+*.bin

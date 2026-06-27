@@ -1,7 +1,9 @@
+SHELL := /usr/bin/env bash
 GCC = /usr/bin/env arm-none-eabi-gcc
 OCPY = /usr/bin/env arm-none-eabi-objcopy
 ODMP = /usr/bin/env arm-none-eabi-objdump
 FLASH = /usr/bin/env st-flash
+STINFO = /usr/bin/env st-info
 OCD = /usr/bin/env openocd
 HEXL = /usr/bin/env hexyl
 SCR = /usr/bin/env screen
@@ -9,10 +11,21 @@ TR = /usr/bin/env tr
 XXD = /usr/bin/env xxd
 PYTHON = /usr/bin/env python3
 
-.PHONY: build payload flash flash_catch patch dump upload_payload lock unlock diff decode clean
+.PHONY: build build_10k build_20k payload flash flash_catch patch dump upload_payload lock unlock diff decode clean
 
 build:
-	$(GCC) -mcpu=cortex-m3 -mthumb -Os -ffreestanding -nostdlib -nostartfiles -fno-builtin -Wl,-T,blinky/link.f1.ld -Wl,--gc-sections blinky/blinky.f1.c -o blinky/blinky.elf
+	@if $(STINFO) --sram 2>/dev/null | grep -q '0x2800'; then \
+		$(MAKE) build_10k; \
+	else \
+		$(MAKE) build_20k; \
+	fi
+
+build_10k:
+	$(GCC) -mcpu=cortex-m3 -mthumb -Os -ffreestanding -nostdlib -nostartfiles -fno-builtin -DSTACK_PTR=0x20002800 -Wl,-T,blinky/link.10K.ld -Wl,--gc-sections blinky/blinky.f1.c -o blinky/blinky.elf
+	$(OCPY) -O binary blinky/blinky.elf blinky/blinky.bin
+
+build_20k:
+	$(GCC) -mcpu=cortex-m3 -mthumb -Os -ffreestanding -nostdlib -nostartfiles -fno-builtin -DSTACK_PTR=0x20005000 -Wl,-T,blinky/link.20K.ld -Wl,--gc-sections blinky/blinky.f1.c -o blinky/blinky.elf
 	$(OCPY) -O binary blinky/blinky.elf blinky/blinky.bin
 
 payload:

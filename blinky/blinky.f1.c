@@ -19,8 +19,8 @@ void reset(void);
 
 __attribute__((section(".vectors")))
 const uint32_t vectors[] = {
-    0x20005000,              // initial stack pointer
-    (uint32_t)reset + 1      // reset handler, Thumb bit
+    (uint32_t)STACK_PTR,   // initial stack pointer (end of SRAM)
+    (uint32_t)reset + 1     // reset handler, Thumb bit
 };
 
 void reset(void)
