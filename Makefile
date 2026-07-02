@@ -11,14 +11,26 @@ TR = /usr/bin/env tr
 XXD = /usr/bin/env xxd
 PYTHON = /usr/bin/env python3
 
-.PHONY: build build_10k build_20k _check_stlink_tools payload flash flash_catch patch dump upload_payload lock unlock diff decode clean
+.PHONY: build build_10k build_20k _check_stlink_tools _check_stlink_device payload flash flash_catch patch dump upload_payload lock unlock diff decode clean
 
 _check_stlink_tools:
 	@which $(STINFO) > /dev/null || { echo "Error: st-info not found. Install stlink-tools: https://github.com/stlink-org/stlink"; exit 1; }
 	@which $(STFLASH) > /dev/null || { echo "Error: st-flash not found. Install stlink-tools: https://github.com/stlink-org/stlink"; exit 1; }
 
-build: _check_stlink_tools
-	@if $(STINFO) --sram 2>/dev/null | grep -q '0x2800'; then \
+_check_stlink_device:
+	@CHIPID=$$($(STINFO) --chipid 2>&1); \
+	if [ $$? -ne 0 ]; then \
+		echo "Error: ST-LINK not connected."; \
+		exit 1; \
+	fi; \
+	if echo "$$CHIPID" | grep -q "Failed to enter SWD mode"; then \
+		echo "Error: MCU not detected. Check wiring."; \
+		exit 1; \
+	fi; \
+	echo "MCU detected: $$CHIPID"
+
+build: _check_stlink_tools _check_stlink_device
+	@if $(STINFO) --sram | grep -q '0x2800'; then \
 		$(MAKE) build_10k; \
 	else \
 		$(MAKE) build_20k; \
@@ -36,18 +48,18 @@ payload:
 	$(GCC) -mcpu=cortex-m3 -mthumb -Os -nostartfiles -Wl,-T,payload/ram.ld payload/entry.S payload/payload.c -o payload/payload.elf
 	$(OCPY) -O binary payload/payload.elf payload/payload.bin
 
-flash: _check_stlink_tools
+flash: _check_stlink_tools _check_stlink_device
 	$(STFLASH) write ./blinky/blinky.bin 0x08000000
 	$(STFLASH) reset
 
-flash_catch: _check_stlink_tools
+flash_catch: _check_stlink_tools _check_stlink_device
 	$(STFLASH) write catch.bin 0x08000000
 	$(STFLASH) reset
 
 patch:
 	$(PYTHON) patch.py
 
-dump: _check_stlink_tools
+dump: _check_stlink_tools _check_stlink_device
 	$(STFLASH) read dump.bin 0x08000000 256
 
 upload_payload:
