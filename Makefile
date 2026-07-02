@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 GCC = /usr/bin/env arm-none-eabi-gcc
 OCPY = /usr/bin/env arm-none-eabi-objcopy
 ODMP = /usr/bin/env arm-none-eabi-objdump
-FLASH = /usr/bin/env st-flash
+STFLASH = /usr/bin/env st-flash
 STINFO = /usr/bin/env st-info
 OCD = /usr/bin/env openocd
 HEXL = /usr/bin/env hexyl
@@ -11,9 +11,13 @@ TR = /usr/bin/env tr
 XXD = /usr/bin/env xxd
 PYTHON = /usr/bin/env python3
 
-.PHONY: build build_10k build_20k payload flash flash_catch patch dump upload_payload lock unlock diff decode clean
+.PHONY: build build_10k build_20k _check_stlink_tools payload flash flash_catch patch dump upload_payload lock unlock diff decode clean
 
-build:
+_check_stlink_tools:
+	@which $(STINFO) > /dev/null || { echo "Error: st-info not found. Install stlink-tools: https://github.com/stlink-org/stlink"; exit 1; }
+	@which $(STFLASH) > /dev/null || { echo "Error: st-flash not found. Install stlink-tools: https://github.com/stlink-org/stlink"; exit 1; }
+
+build: _check_stlink_tools
 	@if $(STINFO) --sram 2>/dev/null | grep -q '0x2800'; then \
 		$(MAKE) build_10k; \
 	else \
@@ -32,19 +36,19 @@ payload:
 	$(GCC) -mcpu=cortex-m3 -mthumb -Os -nostartfiles -Wl,-T,payload/ram.ld payload/entry.S payload/payload.c -o payload/payload.elf
 	$(OCPY) -O binary payload/payload.elf payload/payload.bin
 
-flash:
-	$(FLASH) write ./blinky/blinky.bin 0x08000000
-	$(FLASH) reset
+flash: _check_stlink_tools
+	$(STFLASH) write ./blinky/blinky.bin 0x08000000
+	$(STFLASH) reset
 
-flash_catch:
-	$(FLASH) write catch.bin 0x08000000
-	$(FLASH) reset
+flash_catch: _check_stlink_tools
+	$(STFLASH) write catch.bin 0x08000000
+	$(STFLASH) reset
 
 patch:
 	$(PYTHON) patch.py
 
-dump:
-	$(FLASH) read dump.bin 0x08000000 256
+dump: _check_stlink_tools
+	$(STFLASH) read dump.bin 0x08000000 256
 
 upload_payload:
 	$(OCD) -f stlink.cfg -f target.cfg -c "init" -c "load_image \"./payload/payload.bin\" 0x20000000" -c "exit"
